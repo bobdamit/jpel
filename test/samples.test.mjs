@@ -65,6 +65,10 @@ for (const name of samples) {
 				for (const [, ref] of script.matchAll(/\bacts\.([A-Za-z_$][\w$]*)|\bacts\[["']([^"']+)["']\]/g)) {
 					assert.ok(ids.has(ref), `${id} reads unknown activity '${ref}'`);
 				}
+				for (const [, dotted, quoted] of script.matchAll(/\bchecks\.([A-Za-z_$][\w$]*)|\bchecks\[["']([^"']+)["']\]/g)) {
+					const ref = dotted ?? quoted;
+					assert.ok(definition.activities[ref]?.passWhen, `${id} reads checks.${ref}, which isn't an activity with a passWhen`);
+				}
 				assert.doesNotMatch(script, OLD_SYNTAX, `${id} uses old syntax`);
 			}
 			for (const path of templates(activity)) {

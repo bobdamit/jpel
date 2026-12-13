@@ -36,9 +36,10 @@
       "name": "Final Verification",
       "type": "compute",
       "code": [
-        "// Simulate verification with no pass/fail set",
-        "console.log('Verification completed without pass/fail status');",
-        "return { result: 'Verification completed' };"
+        "// No pass/fail of its own: it lists the checks that failed, from their recorded results",
+        "const failed = Object.keys(checks).filter(id => checks[id] === 'fail');",
+        "console.log(`Failed checks: ${failed.join(', ') || 'none'}`);",
+        "return { result: 'Verification completed', failedChecks: failed.join(', ') };"
       ]
     }
   }

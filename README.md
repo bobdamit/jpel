@@ -299,14 +299,28 @@ the values it expects:
 | `required` | The form can't be submitted without a value |
 | `defaultValue` | Initial value |
 | `options` | For `select`: `[{ "value": "K47", "label": "K47 capsule" }]` |
-| `min`, `max` | `number`: the allowed range. `text` and `textarea`: the allowed length |
+| `min`, `max` | `number`: the allowed range. `text` and `textarea`: the allowed length. A `multiple` file field: how many files |
 | `units` | Shown after a number, e.g. `pF` |
 | `pattern`, `patternDescription` | Regular expression a text value must match, and how to explain it |
-| `fileSpec` | For `file`: `{ "extensions": [".jpg"], "fileType": "image/*" }` (MIME types or families, comma-separated) |
+| `fileSpec` | For `file`: `{ "extensions": [".jpg"], "fileType": "image/*" }` (MIME types or families, comma-separated). It applies to each file |
+| `multiple` | For `file`: `true` lets the field hold several files. `required` then asks for at least one |
 | `dataGenerator` | `{ "generatorId", "autoPopulate"?, "allowManualEdit"? }`: fill the field from a generator |
 
 A `file` field's value is a reference to the stored file (its metadata, a URL
-and, for images, a thumbnail URL), not the file's content.
+and, for images, a thumbnail URL), not the file's content. A `multiple` file
+field's value is an array of them, in the order they were added:
+
+```json
+"damagePhotos": {
+  "type": "human",
+  "name": "Photos of the damage",
+  "fields": [
+    { "name": "photos", "type": "file", "label": "Photos", "multiple": true, "required": true, "max": 5, "fileSpec": { "fileType": "image/*" } }
+  ]
+}
+```
+
+Here `acts.damagePhotos.photos.length` is how many were added.
 
 ### Values
 
@@ -320,7 +334,7 @@ type too, hold the same kinds; properties hold strings.
 | `number` | A number |
 | `boolean` | `true` or `false` |
 | `date` | A string: an ISO 8601 date (`2026-11-27`) or date and time |
-| `file` | A file reference, made by the engine when the file is uploaded |
+| `file` | A file reference, made by the engine when the file is uploaded. With `multiple`, an array of them |
 
 An engine may accept a string that converts cleanly (`"3.8"` for a number,
 `"true"` for a boolean), as HTML forms send them, and should store the
@@ -371,13 +385,14 @@ things by the same name.
 ## Code and expressions
 
 Compute and API `code`, switch `expression` and `condition`, and `passWhen`
-are JavaScript. They see three objects:
+are JavaScript. They see four objects:
 
 | Name | Holds | Writable |
 |---|---|---|
 | `vars` | Process variables: `vars.greeting` | yes |
 | `props` | Run properties: `props.title` | yes |
 | `acts` | Every activity's values: `acts.capsuleData.frontCapacitance` | no |
+| `checks` | Each check's result: `checks.capsuleMatch` is `"pass"` or `"fail"` | no |
 
 API code also sees `response`, and receive code sees `received`.
 `console.log(...)` writes to the engine's log.
@@ -387,6 +402,12 @@ a receive activity's received values (with what its code returned), or the
 object a compute or API activity's code returned. Use brackets for IDs
 that aren't JavaScript names: `acts["990Facts"].donor`. `acts` is read-only;
 an activity sets its own values by returning an object.
+
+`checks.<id>` is the result of an activity's `passWhen`, as the run records
+it ([Pass and fail](#pass-and-fail)). An activity that has no `passWhen`, or
+whose check hasn't been made yet, has no entry, so
+`Object.values(checks).includes('fail')` asks whether any check so far has
+failed. `checks` is read-only.
 
 `code` is the body of a function, so `return` ends it. `expression`,
 `condition` and `passWhen` are single expressions. Code runs in strict mode:
@@ -441,6 +462,18 @@ Because the rule is declared rather than buried in code, a UI can show it and
 the values it read. When a run completes, it records `aggregatePassFail`:
 `any_fail` if any activity failed, otherwise `all_pass` if at least one
 passed.
+
+Later activities read a result as `checks.<id>`, without repeating the rule.
+This switch asks for photos only when a check failed:
+
+```json
+"anyDefects": {
+  "type": "switch",
+  "name": "Any defects?",
+  "condition": "Object.values(checks).includes('fail')",
+  "then": "damagePhotos"
+}
+```
 
 ## Runs
 
@@ -529,7 +562,8 @@ describes them.
 
 Values (`properties`, `variables`, `values`) may be left out, for example
 when a receiver has asked not to get them, so a receiver shouldn't count on
-them. A file is sent as a file reference.
+them. A file is sent as a file reference, and a `multiple` file field as an
+array of them.
 
 An engine may add keys (who caused the event, links to the run) and event
 types of its own. Its own types needn't be about a run (a definition was
@@ -565,8 +599,9 @@ also be imported directly, for example
 `@rockscience/jpel/samples/hello-world.json` (with `{ type: 'json' }`).
 
 The schema checks shape only. An engine should also check that every
-activity a definition refers to exists, and that each `{{receive.<id>}}`
-names a receive activity, as `test/samples.test.mjs` does.
+activity a definition refers to exists, that each `checks.<id>` names an
+activity with a `passWhen`, and that each `{{receive.<id>}}` names a receive
+activity, as `test/samples.test.mjs` does.
 
 ### Working on the spec
 

@@ -248,6 +248,23 @@
 					"description": "An extension: ignored by engines and kept as it is, for tools (for example, x-display and x-report on fields). See README, Extensions."
 				}
 			},
+			"if": {
+				"required": [
+					"multiple"
+				],
+				"properties": {
+					"multiple": {
+						"const": true
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"type": {
+						"const": "file"
+					}
+				}
+			},
 			"properties": {
 				"name": {
 					"type": "string",
@@ -301,13 +318,17 @@
 						}
 					}
 				},
+				"multiple": {
+					"type": "boolean",
+					"description": "file: the field holds several files, as an array of file references"
+				},
 				"min": {
 					"type": "number",
-					"description": "number: smallest value; text: shortest length"
+					"description": "number: smallest value; text: shortest length; a multiple file field: fewest files"
 				},
 				"max": {
 					"type": "number",
-					"description": "number: largest value; text: longest length"
+					"description": "number: largest value; text: longest length; a multiple file field: most files"
 				},
 				"units": {
 					"type": "string"

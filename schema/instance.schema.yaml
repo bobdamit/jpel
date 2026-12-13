@@ -85,7 +85,7 @@ definitions:
       passFail:
         type: string
         enum: [pass, fail]
-        description: The result of the activity's passWhen
+        description: "The result of the activity's passWhen; checks.<id> in code"
       startedAt:
         type: string
       completedAt:
@@ -120,4 +120,4 @@ definitions:
       type:
         type: string
       value:
-        description: For a file field, a file reference (metadata, url, thumbnailUrl)
+        description: "For a file field, a file reference (metadata, url, thumbnailUrl); for a multiple one, an array of them"
