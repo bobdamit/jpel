@@ -63,6 +63,16 @@ test('a property may be required', () => {
 	assert.ok(!valid(withProperty({ required: 'yes' })));
 });
 
+test('only a file field may hold several values', () => {
+	const field = extra => valid(process({ a: { type: 'human', fields: [{ name: 'x', ...extra }] } }));
+	assert.ok(field({ type: 'file', multiple: true, required: true, min: 1, max: 5, fileSpec: { fileType: 'image/*' } }), JSON.stringify(validate.errors));
+	assert.ok(field({ type: 'file', multiple: false }));
+	assert.ok(field({ type: 'text', multiple: false }), 'false says nothing');
+	assert.ok(!field({ type: 'text', multiple: true }));
+	assert.ok(!field({ type: 'select', multiple: true, options: [{ value: 'a' }] }));
+	assert.ok(!field({ type: 'file', multiple: 'yes' }));
+});
+
 test('old forms are rejected', () => {
 	assert.ok(!valid({ ...process({ a: { type: 'terminate' } }), start: 'a:a' }), 'a: prefix');
 	assert.ok(!valid({ ...process({ a: { type: 'terminate' } }), version: '1.0.0' }), 'version');

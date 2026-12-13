@@ -137,4 +137,4 @@ allOf:
 definitions:
   Values:
     type: object
-    description: "An activity's values (acts.<id>), by name. A file is a file reference. May be left out."
+    description: "An activity's values (acts.<id>), by name. A file is a file reference; a multiple file field, an array of them. May be left out."

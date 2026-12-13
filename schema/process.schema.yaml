@@ -161,6 +161,16 @@ definitions:
     required: [name, type]
     additionalProperties: false
     patternProperties: *extensions
+    # Only a file field may hold several values
+    if:
+      required: [multiple]
+      properties:
+        multiple:
+          const: true
+    then:
+      properties:
+        type:
+          const: file
     properties:
       name:
         type: string
@@ -193,12 +203,15 @@ definitions:
                 - type: string
                 - type: number
                 - type: boolean
+      multiple:
+        type: boolean
+        description: "file: the field holds several files, as an array of file references"
       min:
         type: number
-        description: "number: smallest value; text: shortest length"
+        description: "number: smallest value; text: shortest length; a multiple file field: fewest files"
       max:
         type: number
-        description: "number: largest value; text: longest length"
+        description: "number: largest value; text: longest length; a multiple file field: most files"
       units:
         type: string
       pattern:

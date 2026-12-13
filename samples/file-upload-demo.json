@@ -48,6 +48,17 @@
           }
         },
         {
+          "name": "supportingPhotos",
+          "type": "file",
+          "label": "Supporting photos",
+          "hint": "Up to 5 more images, if they help",
+          "multiple": true,
+          "max": 5,
+          "fileSpec": {
+            "fileType": "image/*"
+          }
+        },
+        {
           "name": "category",
           "type": "select",
           "label": "Category",
