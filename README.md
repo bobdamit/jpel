@@ -366,11 +366,18 @@ or, without one, from anything that sends them to the sequence's address
   device that has lost its power can't say that anything is wrong.
 
 **When the rule is broken** (for longer than `grace`, with `fields`), the
-engine records it and holds the run: no activity completes until a person has
+engine records it and holds the run: it goes no further until a person has
 decided to go on, or to go back to an earlier activity. That's so even when
 the rule is true again by then, because the work may already be affected.
-How a person decides is up to the engine. The sequence's `passFail` is then
-`"fail"`; it's `"pass"` when the sequence completes without that
+Values that another system sends meanwhile, for a `receive` activity, are
+still accepted: it may not send them again.
+
+How a person decides is up to the engine. After a decision to go on, the rule
+and the readings only count again once the rule has been true, so nobody is
+asked twice about the same thing. An engine may also let a person go on
+before the rule is first true, which counts as a broken rule. The sequence's
+`passFail` is `"fail"` once the rule has been broken, whatever was decided;
+it's `"pass"` when the sequence completes without that
 ([Pass and fail](#pass-and-fail)).
 
 **With a `body`**, the device gets it each time it asks, until the sequence is
@@ -378,7 +385,8 @@ left in any way: completed, cancelled, failed, or gone back from. After
 `longest`, the run is held in the same way and the device isn't told any
 more. Unlike a job, a target may be given many times, so a device that
 restarts carries on. Several runs may keep the same device at the same `body`:
-it's told until the last of them is done. A run with another `body` waits.
+it's told until the last of them is done. A run with another `body` waits for
+its turn, and its `timeout` starts then.
 
 A `keep` says what to aim for. The device does the regulating, with limits
 of its own: how hot, how long, and what it does when it hears nothing. Like
