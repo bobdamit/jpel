@@ -1,4 +1,4 @@
-// The event schema: the five run events, and room for an engine's own.
+// The event schema: the six run events, and room for an engine's own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -25,6 +25,8 @@ test('each run event, with what it carries', () => {
 		event('step.completed', { step }),
 		event('check.failed', { step, data: { rule: 'acts.engineOil.oilLitres >= 4', values: { 'acts.engineOil.oilLitres': 3.8 } } }),
 		event('check.failed', { step, data: { rule: 'acts.engineOil.oilLitres >= 4' } }),
+		event('run.overdue', { step, data: { dueAt: '2026-11-27T12:00:00Z' } }),
+		event('run.overdue', { data: { dueAt: '2026-11-27T12:00:00Z' } }),
 		event('run.completed', { data: { outcome: 'any_fail' } }),
 		event('run.completed'),
 		event('run.stopped', { data: { status: 'failed', error: 'Lab result: timed out after P14D' } }),
@@ -41,8 +43,8 @@ test('every event has an id, a type and a time; every run event has a run', () =
 		delete e[key];
 		assert.ok(!valid(e), key);
 	}
-	for (const type of ['run.started', 'step.completed', 'check.failed', 'run.completed', 'run.stopped']) {
-		const e = event(type, { step, data: { rule: 'x', status: 'failed' } });
+	for (const type of ['run.started', 'step.completed', 'check.failed', 'run.overdue', 'run.completed', 'run.stopped']) {
+		const e = event(type, { step, data: { rule: 'x', status: 'failed', dueAt: '2026-11-27T12:00:00Z' } });
 		assert.ok(valid(e), `${type}: ${JSON.stringify(validate.errors)}`);
 		delete e.run;
 		assert.ok(!valid(e), `${type} without run`);
@@ -63,6 +65,7 @@ test('what each type requires', () => {
 	assert.ok(!valid(event('check.failed', { data: { rule: 'x' } })), 'check.failed needs step');
 	assert.ok(!valid(event('check.failed', { step, data: {} })), 'check.failed needs the rule');
 	assert.ok(!valid(event('run.completed', { data: { outcome: 'mixed' } })), 'outcome');
+	assert.ok(!valid(event('run.overdue', { step, data: {} })), 'run.overdue needs the time');
 	assert.ok(!valid(event('run.stopped')), 'run.stopped needs data');
 	assert.ok(!valid(event('run.stopped', { data: { status: 'completed' } })), 'stopped status');
 	assert.ok(!valid(event('step.completed', { step: { name: 'no id' } })), 'step.id');

@@ -18,7 +18,7 @@ properties:
   type:
     type: string
     pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
-    description: "What happened: run.started, step.completed, check.failed, run.completed, run.stopped, or an engine's own type"
+    description: "What happened: run.started, step.completed, check.failed, run.overdue, run.completed, run.stopped, or an engine's own type"
   at:
     type: string
     description: When it happened (ISO 8601 time). Orders a run's events; deliveries may arrive in another order.
@@ -53,11 +53,11 @@ properties:
     description: What the event's type carries
 
 allOf:
-  # The five run events are about a run
+  # The six run events are about a run
   - if:
       properties:
         type:
-          enum: [run.started, step.completed, check.failed, run.completed, run.stopped]
+          enum: [run.started, step.completed, check.failed, run.overdue, run.completed, run.stopped]
     then:
       required: [run]
       properties:
@@ -101,10 +101,23 @@ allOf:
           properties:
             rule:
               type: string
-              description: The activity's passWhen
+              description: The activity's passWhen, or the rule a sequence keeps
             values:
               type: object
               description: "The values the rule read, by the path it read them with: { \"acts.capsuleData.frontCapacitance\": 512 } (may be left out)"
+
+  - if:
+      properties: { type: { const: run.overdue } }
+    then:
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [dueAt]
+          properties:
+            dueAt:
+              type: string
+              description: When the run, or the activity in step, should have been done (ISO 8601 time)
 
   - if:
       properties: { type: { const: run.completed } }

@@ -1,0 +1,88 @@
+{
+  "id": "shake-test",
+  "name": "Pedal shake test",
+  "description": "A board on the shake table shakes a guitar pedal, measures, and sends back what it found.",
+  "start": "main",
+  "due": "P1D",
+  "properties": [
+    {
+      "id": "title",
+      "name": "Pedal",
+      "required": true
+    }
+  ],
+  "activities": {
+    "main": {
+      "type": "sequence",
+      "activities": [
+        "mount",
+        "startShake",
+        "shakeResult",
+        "soundCheck"
+      ]
+    },
+    "mount": {
+      "type": "human",
+      "name": "Mount the pedal",
+      "prompt": "Clamp the pedal to the shake table, and check that nothing is loose.",
+      "fields": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "label": "Shake it for",
+          "units": "s",
+          "min": 10,
+          "max": 600,
+          "defaultValue": 300,
+          "required": true
+        }
+      ]
+    },
+    "startShake": {
+      "type": "send",
+      "name": "Start the shake test",
+      "to": "shaker",
+      "prompt": "The shake table starts by itself. Keep your hands off it.",
+      "body": {
+        "seconds": "{{acts.mount.seconds}}",
+        "replyTo": "{{receive.shakeResult}}"
+      },
+      "timeout": "PT5M"
+    },
+    "shakeResult": {
+      "type": "receive",
+      "name": "Shake test result",
+      "timeout": "PT15M",
+      "fields": [
+        {
+          "name": "max",
+          "type": "number",
+          "label": "Highest",
+          "units": "g",
+          "required": true
+        },
+        {
+          "name": "samples",
+          "type": "number",
+          "label": "Samples",
+          "required": true
+        }
+      ],
+      "passWhen": "acts.shakeResult.max < 4.5 && acts.shakeResult.samples > 1000"
+    },
+    "soundCheck": {
+      "type": "human",
+      "name": "Sound check",
+      "prompt": "Play through it, and listen for crackle.",
+      "due": "PT4H",
+      "fields": [
+        {
+          "name": "clean",
+          "type": "boolean",
+          "label": "No crackle"
+        }
+      ],
+      "passWhen": "acts.soundCheck.clean === true"
+    }
+  }
+}

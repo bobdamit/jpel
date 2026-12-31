@@ -28,6 +28,9 @@ properties:
   completedAt:
     type: string
     description: ISO 8601 time
+  dueAt:
+    type: string
+    description: When the run should be done (ISO 8601 time)
   variables:
     type: object
     description: Process variable values (vars in code)
@@ -77,25 +80,28 @@ definitions:
         type: string
       type:
         type: string
-        enum: [human, compute, api, receive, sequence, switch, terminate]
+        enum: [human, compute, api, send, receive, sequence, switch, terminate]
       status:
         type: string
         enum: [pending, running, completed, failed, cancelled, timeout]
-        description: "running: under way, or waiting (a human activity for a person, a receive activity for another system); timeout: a receive activity's wait ran out"
+        description: "running: under way, or waiting (a human activity for a person, a send or receive activity for another system); timeout: a send or receive activity's wait ran out, or a sequence's for the rule it keeps"
       passFail:
         type: string
         enum: [pass, fail]
-        description: "The result of the activity's passWhen; checks.<id> in code"
+        description: "The result of the activity's passWhen, or of the rule a sequence keeps; checks.<id> in code"
       startedAt:
         type: string
       completedAt:
         type: string
+      dueAt:
+        type: string
+        description: When the activity should be done (ISO 8601 time), set when the run gets to it
       error:
         type: string
         description: Why the activity failed
       fields:
         type: array
-        description: "The activity's values (acts.<id> in code): a human activity's form fields; a receive activity's fields with the values received, plus any its code returned; or the object a compute or api activity's code returned"
+        description: "The activity's values (acts.<id> in code): a human activity's form fields; a receive activity's fields with the values received, plus any its code returned; a sequence's latest readings, with the lowest, highest and average of its numbers; or the object a compute or api activity's code returned"
         items:
           $ref: "#/definitions/FieldValue"
       expressionValue:

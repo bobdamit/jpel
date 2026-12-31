@@ -1,0 +1,138 @@
+{
+  "id": "resin-cure",
+  "name": "Resin enclosure",
+  "description": "Casts an enclosure in resin: the mix stays under the mold's capacity, and the oven stays at its temperature while the part cures.",
+  "start": "main",
+  "properties": [
+    {
+      "id": "title",
+      "name": "Enclosure",
+      "required": true
+    }
+  ],
+  "activities": {
+    "main": {
+      "type": "sequence",
+      "activities": [
+        "mix",
+        "warm",
+        "end"
+      ]
+    },
+    "mix": {
+      "type": "sequence",
+      "name": "Mix the resin",
+      "activities": [
+        "resin",
+        "hardener"
+      ],
+      "keep": {
+        "rule": "acts.resin.grams + acts.hardener.grams <= 500"
+      }
+    },
+    "resin": {
+      "type": "human",
+      "name": "Weigh the resin",
+      "fields": [
+        {
+          "name": "grams",
+          "type": "number",
+          "label": "Resin",
+          "units": "g",
+          "required": true
+        }
+      ]
+    },
+    "hardener": {
+      "type": "human",
+      "name": "Weigh the hardener",
+      "fields": [
+        {
+          "name": "grams",
+          "type": "number",
+          "label": "Hardener",
+          "units": "g",
+          "required": true
+        }
+      ]
+    },
+    "warm": {
+      "type": "sequence",
+      "name": "Cure at 40 C",
+      "activities": [
+        "loadPart",
+        "cure",
+        "unload"
+      ],
+      "keep": {
+        "rule": "acts.warm.temp >= 38 && acts.warm.temp <= 42",
+        "fields": [
+          {
+            "name": "temp",
+            "type": "number",
+            "label": "Oven",
+            "units": "C"
+          }
+        ],
+        "timeout": "PT30M",
+        "grace": "PT2M",
+        "to": "oven",
+        "body": {
+          "target": 40
+        },
+        "longest": "PT12H"
+      }
+    },
+    "loadPart": {
+      "type": "human",
+      "name": "Put the mold in the oven",
+      "prompt": "Be quick with the door.",
+      "fields": [
+        {
+          "name": "loaded",
+          "type": "boolean",
+          "label": "It's in",
+          "required": true
+        }
+      ]
+    },
+    "cure": {
+      "type": "human",
+      "name": "Let it cure",
+      "prompt": "Leave it for three hours.",
+      "due": "PT4H",
+      "fields": [
+        {
+          "name": "hard",
+          "type": "boolean",
+          "label": "Hard to the touch",
+          "required": true
+        }
+      ]
+    },
+    "unload": {
+      "type": "compute",
+      "name": "Note how it was cured",
+      "code": "return { from: acts.warm.temp_min, to: acts.warm.temp_max };"
+    },
+    "end": {
+      "type": "switch",
+      "name": "Kept warm all the time?",
+      "condition": "checks.warm === 'fail'",
+      "then": "inspectClosely"
+    },
+    "inspectClosely": {
+      "type": "human",
+      "name": "Inspect for soft spots",
+      "prompt": "The oven went out of its range during the cure. Press every edge.",
+      "fields": [
+        {
+          "name": "softSpots",
+          "type": "boolean",
+          "label": "Soft spots found"
+        }
+      ],
+      "passWhen": "!acts.inspectClosely.softSpots"
+    }
+  }
+}
