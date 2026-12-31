@@ -56,6 +56,49 @@ test('receive timeouts are ISO 8601 durations, without years or months', () => {
 	}
 });
 
+test('a send activity says who the job is for', () => {
+	const send = { type: 'send', name: 'Start the shaker', to: 'shaker', prompt: 'Stand back.', body: { seconds: 300, axis: ['x', 'y'], replyTo: '{{receive.b}}' }, timeout: 'PT5M', 'x-note': 'kept' };
+	const definition = activity => process({ a: activity, b: { type: 'receive' } });
+	assert.ok(valid(definition(send)), JSON.stringify(validate.errors));
+	assert.ok(valid(definition({ type: 'send', to: 'bell' })), 'the rest is optional');
+	assert.ok(!valid(definition({ type: 'send', body: {} })), 'to is required');
+	assert.ok(!valid(definition({ ...send, to: 'the shaker' })), 'a name, not a text');
+	assert.ok(!valid(definition({ ...send, timeout: 300 })), 'a duration');
+	assert.ok(!valid(definition({ ...send, fields: [] })), 'the result is for a receive activity');
+	assert.ok(!valid(definition({ ...send, passWhen: 'true' })), 'nothing to check');
+});
+
+test('a sequence may keep a condition', () => {
+	const kept = keep => valid(process({ a: { type: 'sequence', activities: ['b'], keep }, b: { type: 'human' } }));
+	const oven = {
+		rule: 'acts.a.temp >= 38 && acts.a.temp <= 42',
+		fields: [{ name: 'temp', type: 'number', units: 'C' }],
+		timeout: 'PT30M', grace: 'PT2M', to: 'oven', body: { target: 40 }, longest: 'PT12H', 'x-note': 'kept'
+	};
+	const without = (...keys) => Object.fromEntries(Object.entries(oven).filter(([key]) => !keys.includes(key)));
+	assert.ok(kept(oven), JSON.stringify(validate.errors));
+	assert.ok(kept({ rule: 'acts.b.grams <= 500' }), 'only a rule');
+	assert.ok(kept(without('to', 'body', 'longest')), 'readings from anywhere');
+	assert.ok(kept(without('body', 'longest')), 'a device that is only listened to');
+	assert.ok(!kept(without('rule')), 'a rule is required');
+	assert.ok(!kept(without('fields')), 'a device gives readings');
+	assert.ok(!kept({ rule: 'true', grace: 'PT2M' }), 'grace is for readings');
+	assert.ok(!kept({ rule: 'true', timeout: 'PT2M' }), 'and so is timeout');
+	assert.ok(!kept(without('to')), 'a target is for a device');
+	assert.ok(!kept({ ...oven, fields: [] }));
+	assert.ok(!kept({ ...oven, fields: [{ name: 'photo', type: 'file' }] }), 'a file is no reading');
+	assert.ok(!kept({ ...oven, target: 40 }), 'typos');
+	assert.ok(!valid(process({ a: { type: 'human', keep: { rule: 'true' } } })), 'only a sequence');
+});
+
+test('a process, a human and a receive activity may be due', () => {
+	const due = 'P2D';
+	assert.ok(valid({ ...process({ a: { type: 'human', due }, b: { type: 'receive', due, timeout: 'P14D' } }), due }), JSON.stringify(validate.errors));
+	assert.ok(!valid(process({ a: { type: 'human', due: '2 days' } })));
+	assert.ok(!valid(process({ a: { type: 'compute', code: 'vars.x = 1;', due } })), 'nobody waits for a compute activity');
+	assert.ok(!valid({ ...process({ a: { type: 'human' } }), due: 'P1M' }));
+});
+
 test('a property may be required', () => {
 	const withProperty = property => ({ ...process({ a: { type: 'terminate' } }), properties: [{ id: 'title', name: 'Boat', ...property }] });
 	assert.ok(valid(withProperty({ required: true })));

@@ -27,20 +27,18 @@ function targets(activity) {
 /** Code-like strings of an activity */
 function scripts(activity) {
 	const code = Array.isArray(activity.code) ? activity.code.join('\n') : activity.code;
-	return [code, activity.condition, activity.expression, activity.passWhen].filter(Boolean);
+	return [code, activity.condition, activity.expression, activity.passWhen, activity.keep?.rule].filter(Boolean);
 }
 
-/** The {{...}} template paths in an api activity's url, headers, queryParams and body */
+/** The {{...}} template paths in an api activity's url, headers, queryParams and body, and in a send activity's or a keep's body */
 function templates(activity) {
-	if (activity.type !== 'api') {
-		return [];
-	}
+	const own = activity.type === 'api' || activity.type === 'send' ? activity : {};
 	const strings = [];
 	const collect = value => {
 		if (typeof value === 'string') strings.push(value);
 		else if (value && typeof value === 'object') Object.values(value).forEach(collect);
 	};
-	collect([activity.url, activity.headers, activity.queryParams, activity.body]);
+	collect([own.url, own.headers, own.queryParams, own.body, activity.keep?.body]);
 	return strings.flatMap(s => [...s.matchAll(/\{\{\s*([^}]+?)\s*\}\}/g)].map(m => m[1]));
 }
 
@@ -67,7 +65,7 @@ for (const name of samples) {
 				}
 				for (const [, dotted, quoted] of script.matchAll(/\bchecks\.([A-Za-z_$][\w$]*)|\bchecks\[["']([^"']+)["']\]/g)) {
 					const ref = dotted ?? quoted;
-					assert.ok(definition.activities[ref]?.passWhen, `${id} reads checks.${ref}, which isn't an activity with a passWhen`);
+					assert.ok(definition.activities[ref]?.passWhen ?? definition.activities[ref]?.keep, `${id} reads checks.${ref}, which isn't an activity with a passWhen or a keep`);
 				}
 				assert.doesNotMatch(script, OLD_SYNTAX, `${id} uses old syntax`);
 			}
@@ -78,7 +76,8 @@ for (const name of samples) {
 					assert.ok(ids.has(ref), `${id} reads unknown activity '${ref}' in {{${path}}}`);
 				}
 				if (root === 'receive') {
-					assert.equal(definition.activities[ref]?.type, 'receive', `${id}: {{${path}}} must name a receive activity`);
+					const named = definition.activities[ref];
+					assert.ok(named?.type === 'receive' || named?.keep?.fields, `${id}: {{${path}}} must name a receive activity, or a sequence that takes readings`);
 				}
 			}
 		}

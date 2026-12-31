@@ -62,6 +62,10 @@
 			"additionalProperties": {
 				"$ref": "#/definitions/Activity"
 			}
+		},
+		"due": {
+			"$ref": "#/definitions/Duration",
+			"description": "How long it should take, from when the run starts (the process) or gets to the activity. Passing it fails nothing"
 		}
 	},
 	"definitions": {
@@ -237,7 +241,7 @@
 		},
 		"Field": {
 			"type": "object",
-			"description": "A field of a human or receive activity",
+			"description": "A field of a human or receive activity, or of a sequence's keep",
 			"required": [
 				"name",
 				"type"
@@ -388,6 +392,7 @@
 						"human",
 						"compute",
 						"api",
+						"send",
 						"receive",
 						"sequence",
 						"switch",
@@ -407,6 +412,9 @@
 				},
 				{
 					"$ref": "#/definitions/ApiActivity"
+				},
+				{
+					"$ref": "#/definitions/SendActivity"
 				},
 				{
 					"$ref": "#/definitions/ReceiveActivity"
@@ -459,6 +467,10 @@
 				"passWhen": {
 					"$ref": "#/definitions/Expression",
 					"description": "The activity passes when this is true and fails otherwise"
+				},
+				"due": {
+					"$ref": "#/definitions/Duration",
+					"description": "How long it should take, from when the run starts (the process) or gets to the activity. Passing it fails nothing"
 				}
 			}
 		},
@@ -593,6 +605,51 @@
 				}
 			}
 		},
+		"SendActivity": {
+			"type": "object",
+			"description": "Has a job for a device or another system, and waits until that has fetched it",
+			"required": [
+				"type",
+				"to"
+			],
+			"additionalProperties": false,
+			"patternProperties": {
+				"^x-": {
+					"description": "An extension: ignored by engines and kept as it is, for tools (for example, x-display and x-report on fields). See README, Extensions."
+				}
+			},
+			"properties": {
+				"id": {
+					"type": "string",
+					"description": "Optional; always the activity's key in the activities map"
+				},
+				"name": {
+					"type": "string"
+				},
+				"description": {
+					"type": "string"
+				},
+				"type": {
+					"const": "send"
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]+$",
+					"description": "Who the job is for, by a name the engine knows"
+				},
+				"prompt": {
+					"type": "string",
+					"description": "What people see while the run waits"
+				},
+				"body": {
+					"description": "The job, as JSON; its strings may contain {{...}} templates"
+				},
+				"timeout": {
+					"$ref": "#/definitions/Duration",
+					"description": "How long to wait before the activity times out (the engine's default if absent)"
+				}
+			}
+		},
 		"ReceiveActivity": {
 			"type": "object",
 			"description": "Waits for another system to send values, as a human activity waits for a person",
@@ -637,6 +694,10 @@
 				"passWhen": {
 					"$ref": "#/definitions/Expression",
 					"description": "The activity passes when this is true and fails otherwise"
+				},
+				"due": {
+					"$ref": "#/definitions/Duration",
+					"description": "How long it should take, from when the run starts (the process) or gets to the activity. Passing it fails nothing"
 				}
 			}
 		},
@@ -672,6 +733,91 @@
 					"items": {
 						"$ref": "#/definitions/ActivityId"
 					}
+				},
+				"keep": {
+					"$ref": "#/definitions/Keep"
+				}
+			}
+		},
+		"Keep": {
+			"type": "object",
+			"description": "A condition that has to stay true while a sequence's activities are done",
+			"required": [
+				"rule"
+			],
+			"additionalProperties": false,
+			"patternProperties": {
+				"^x-": {
+					"description": "An extension: ignored by engines and kept as it is, for tools (for example, x-display and x-report on fields). See README, Extensions."
+				}
+			},
+			"dependencies": {
+				"grace": [
+					"fields"
+				],
+				"timeout": [
+					"fields"
+				],
+				"to": [
+					"fields"
+				],
+				"body": [
+					"to"
+				],
+				"longest": [
+					"to"
+				]
+			},
+			"properties": {
+				"rule": {
+					"$ref": "#/definitions/Expression",
+					"description": "What has to stay true"
+				},
+				"fields": {
+					"type": "array",
+					"minItems": 1,
+					"description": "Readings that keep coming in while the activities are done. Read in code as acts.<sequence>.<name>, the latest one",
+					"items": {
+						"type": "object",
+						"allOf": [
+							{
+								"$ref": "#/definitions/Field"
+							},
+							{
+								"type": "object",
+								"properties": {
+									"type": {
+										"enum": [
+											"text",
+											"number",
+											"boolean",
+											"select"
+										]
+									}
+								}
+							}
+						]
+					}
+				},
+				"timeout": {
+					"$ref": "#/definitions/Duration",
+					"description": "How long it may take until the rule is first true (no limit if absent)"
+				},
+				"grace": {
+					"$ref": "#/definitions/Duration",
+					"description": "How long the rule may be false, or readings may stay away, before it counts (the engine's default if absent)"
+				},
+				"to": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9_-]+$",
+					"description": "Who the job is for, by a name the engine knows"
+				},
+				"body": {
+					"description": "What the device is told for as long as this lasts, as JSON, such as a target; its strings may contain {{...}} templates. Without it, the device is only listened to"
+				},
+				"longest": {
+					"$ref": "#/definitions/Duration",
+					"description": "How long the device may be kept at it (the engine's default if absent)"
 				}
 			}
 		},

@@ -4,9 +4,9 @@
 
 JPEL describes processes as JSON: checklists, data collection and quality
 control. A process **definition** lists activities (forms for people,
-JavaScript computations, API calls, waits for other systems) and how to move
-between them. An engine turns a definition into a **run** (a process
-instance), which collects the data and records what happened.
+JavaScript computations, API calls, jobs for devices, waits for other systems)
+and how to move between them. An engine turns a definition into a **run** (a
+process instance), which collects the data and records what happened.
 
 This repository holds the specification (this file), the JSON Schemas and
 sample processes. It defines the language and its data types; it does not
@@ -18,9 +18,10 @@ schemas and samples are published to npm as
 - [Quick example](#quick-example)
 - [Process definition](#process-definition)
 - [Activities](#activities)
+- [Due times](#due-times)
 - [Fields](#fields)
 - [Code and expressions](#code-and-expressions)
-- [API templates](#api-templates)
+- [Templates](#templates)
 - [Pass and fail](#pass-and-fail)
 - [Runs](#runs)
 - [Events](#events)
@@ -76,6 +77,7 @@ variable `greeting`, and ends.
 | `variables` | | Process variables: `{ name, type, description?, defaultValue? }`. Code reads and writes them as `vars.<name>`. |
 | `properties` | | Run properties: `{ id, name, defaultValue?, required?, includeInSummary? }`. Code reads and writes them as `props.<id>`; they are shown with each run. `props.title` names the run. A run can't start without a value for a `required` property ([Starting a run](#starting-a-run)). |
 | `dataGenerators` | | Value generators, such as serial numbers, that fields can use ([below](#data-generators)) |
+| `due` | | How long a run should take ([Due times](#due-times)) |
 
 Activity IDs are the keys of `activities` and use the same characters as the
 process ID. Wherever a definition refers to an activity (`start`, a sequence's
@@ -96,14 +98,15 @@ key is optional and, if given, must equal the activity's key.
 | `human` | Shows a form and waits for a person to submit it |
 | `compute` | Runs JavaScript |
 | `api` | Makes an HTTP request, then optionally runs JavaScript on the response |
+| `send` | Has a job for a device or another system, and waits until that has fetched it |
 | `receive` | Waits for another system to send values |
-| `sequence` | Runs activities in order |
+| `sequence` | Runs activities in order, and may [keep a condition](#keeping-a-condition) meanwhile |
 | `switch` | Chooses the next activity |
 | `terminate` | Ends the run |
 
-An engine refuses a definition that uses an activity type it doesn't
-support. It must not skip the activity: a run that silently didn't wait, or
-didn't ask, would record things that didn't happen.
+An engine refuses a definition that uses an activity type, or a `keep`, that
+it doesn't support. It must not skip it: a run that silently didn't wait,
+didn't ask or didn't watch would record things that didn't happen.
 
 ### human
 
@@ -121,7 +124,8 @@ didn't ask, would record things that didn't happen.
 
 `prompt` is shown above the form; `fields` are described [below](#fields).
 The submitted values are the activity's values: `acts.capsuleData.frontCapacitance`.
-A human activity may have a [`passWhen`](#pass-and-fail).
+A human activity may have a [`passWhen`](#pass-and-fail) and a
+[`due`](#due-times).
 
 ### compute
 
@@ -169,7 +173,53 @@ compute activity needs `code`, a `passWhen`, or both.
 | `passWhen` | See [Pass and fail](#pass-and-fail) |
 
 `url`, `headers`, `queryParams` and the strings in `body` may contain
-[templates](#api-templates).
+[templates](#templates).
+
+### send
+
+Has a job for a device, or for any other system that can only ask: a board on
+the bench, behind a router, that nothing outside can call. The run waits
+until the device has fetched the job.
+
+```json
+"startShake": {
+  "type": "send",
+  "name": "Start the shake test",
+  "to": "shaker",
+  "prompt": "The shake table starts by itself. Keep your hands off it.",
+  "body": { "seconds": 300, "unit": "{{props.title}}", "resultUrl": "{{receive.shakeResult}}" },
+  "timeout": "PT5M"
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `to` | Required. Who the job is for: a name the engine knows (letters, digits, `_`, `-`) |
+| `prompt` | What people see while the run waits |
+| `body` | The job, as JSON. Its strings may contain [templates](#templates) |
+| `timeout` | How long to wait, as a duration like `receive`'s. Without one, the engine's own limit applies: a job isn't kept forever |
+
+When the run reaches a send activity, the activity is `running` and the run
+waits. When the device asks what there is to do, it gets the `body`, and that
+completes the activity. How it asks and shows who it is, is up to the engine.
+
+- **A job is given out at most once.** An engine records that the job was
+  fetched before the device can act on it. When the answer gets lost, the job
+  isn't done; it's never done twice.
+- **A job is there only while the run waits at the activity.** A device that
+  asks later, or after the run was cancelled, gets nothing, so nothing starts
+  because of something long ago.
+- If the `timeout` passes first, the activity's status becomes `timeout` and
+  the run fails, as with `receive`.
+- An engine may let a person go on without the device.
+
+What the device finds out comes back to a `receive` activity after it: the job
+says where to send it. Doing that `receive` activity again takes sending the
+job again, because the device did its work and waits for nothing. A job
+without a result needs no `receive` activity.
+
+`send` is not for safety. An emergency stop, a guard or an interlock has to
+work without the engine and without a network.
 
 ### receive
 
@@ -198,6 +248,7 @@ person: a lab's result, a payment, a sensor reading.
 | `timeout` | How long to wait, as an ISO 8601 duration in weeks, days, hours, minutes and seconds: `"PT30M"`, `"PT8H"`, `"P14D"`, `"P1DT12H"`. No limit if absent. Years and months aren't allowed (their length varies). |
 | `code` | Runs when values arrive; sees them as `received` |
 | `passWhen` | See [Pass and fail](#pass-and-fail) |
+| `due` | See [Due times](#due-times) |
 
 Unlike `api`'s `timeout`, which is in seconds, this one is a duration,
 because these waits run to days.
@@ -205,7 +256,7 @@ because these waits run to days.
 When the run reaches a receive activity, the activity is `running` and the
 run waits. The other system sends a JSON object keyed by field name, like a
 form's submission. How it sends it (a URL, a queue, who may send) is up to
-the engine; the [template](#api-templates) `{{receive.<id>}}` gives the
+the engine; the [template](#templates) `{{receive.<id>}}` gives the
 activity's address, so an `api` activity can pass it on.
 
 - Values that break the fields' rules ([Values](#values), `required`, `min`
@@ -247,6 +298,92 @@ and says where to send the answer.
 Runs each activity in turn. When the last one completes, the sequence
 completes and its parent continues.
 
+#### Keeping a condition
+
+A sequence may have a `keep`: a condition that has to stay true while its
+activities are done.
+
+```json
+"warm": {
+  "type": "sequence",
+  "name": "Cure at 40 C",
+  "activities": ["loadPart", "cure", "inspect"],
+  "keep": {
+    "rule": "acts.warm.temp >= 38 && acts.warm.temp <= 42",
+    "fields": [{ "name": "temp", "type": "number", "label": "Oven", "units": "C" }],
+    "timeout": "PT30M",
+    "grace": "PT2M",
+    "to": "oven",
+    "body": { "target": 40 },
+    "longest": "PT12H"
+  }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `rule` | Required. An [expression](#code-and-expressions): what has to stay true |
+| `fields` | Readings that keep coming in from outside ([Fields](#fields)): `number`, `boolean`, `text` or `select` |
+| `timeout` | How long it may take until the rule is first true. No limit if absent |
+| `grace` | How long the rule may be false, or readings may stay away, before it counts |
+| `to` | The device the readings come from, by a name the engine knows, as for [`send`](#send) |
+| `body` | What the device is told for as long as this lasts, such as a target. Its strings may contain [templates](#templates). Without it, the device is only listened to |
+| `longest` | How long the device may be kept at it |
+
+`timeout`, `grace` and `longest` are durations like `receive`'s `timeout`.
+Without `grace` or `longest`, the engine's own limits apply. `grace`,
+`timeout` and `to` need `fields`; `body` and `longest` need `to`.
+
+**With only a `rule`**, it's about values the run already has, and the engine
+checks it each time an activity inside the sequence completes:
+
+```json
+"mix": {
+  "type": "sequence",
+  "activities": ["resin", "hardener", "pigment"],
+  "keep": { "rule": "acts.resin.grams + acts.hardener.grams + acts.pigment.grams <= 500" }
+}
+```
+
+A rule that comes out false while a value it reads is still missing doesn't
+count yet: this total can't be judged after the first of the three. When the
+sequence's last activity completes it counts either way, so a rule never goes
+unchecked.
+
+**With `fields`**, readings come in while people work, from the device in `to`
+or, without one, from anything that sends them to the sequence's address
+(`{{receive.warm}}`). The engine checks the rule with each of them.
+
+- **Start.** The activities inside start when the rule is first true. If
+  `timeout` passes before that, the sequence's status becomes `timeout` and
+  the run fails.
+- **Values.** `acts.warm.temp` is the latest reading, everywhere in the run.
+  For a number, `acts.warm.temp_min`, `temp_max` and `temp_avg` are the
+  lowest, the highest and the average of the readings since the activities
+  started. No other field may have one of those names.
+- **A reading that breaks its field's rules** is refused, and counts as none.
+- **Readings that stay away** longer than `grace` count as a broken rule. A
+  device that has lost its power can't say that anything is wrong.
+
+**When the rule is broken** (for longer than `grace`, with `fields`), the
+engine records it and holds the run: no activity completes until a person has
+decided to go on, or to go back to an earlier activity. That's so even when
+the rule is true again by then, because the work may already be affected.
+How a person decides is up to the engine. The sequence's `passFail` is then
+`"fail"`; it's `"pass"` when the sequence completes without that
+([Pass and fail](#pass-and-fail)).
+
+**With a `body`**, the device gets it each time it asks, until the sequence is
+left in any way: completed, cancelled, failed, or gone back from. After
+`longest`, the run is held in the same way and the device isn't told any
+more. Unlike a job, a target may be given many times, so a device that
+restarts carries on. Several runs may keep the same device at the same `body`:
+it's told until the last of them is done. A run with another `body` waits.
+
+A `keep` says what to aim for. The device does the regulating, with limits
+of its own: how hot, how long, and what it does when it hears nothing. Like
+`send`, it's not for safety.
+
 ### switch
 
 A switch evaluates an expression and runs the activity for the matching case:
@@ -286,10 +423,36 @@ activity does, and its parent continues.
 Ends the run. `result` is `success` (the default; the run completes) or
 `failure` (the run fails).
 
+## Due times
+
+A process, and its human and receive activities, may say how long they should
+take:
+
+```json
+"electricalTest": {
+  "type": "human",
+  "name": "Electrical test",
+  "due": "P2D",
+  "fields": [{ "name": "current", "type": "number", "units": "mA", "required": true }]
+}
+```
+
+`due` is a duration, written like a receive activity's `timeout`. It's counted
+from when the run gets to the activity, or for the process from when the run
+starts, and the run records the time as `dueAt`. Doing an activity again
+because of an error doesn't move it.
+
+Passing it fails nothing: the activity can still be done, and the run goes
+on. What an engine does then, such as reminding people, is up to the engine;
+if it tells other systems, it sends a `run.overdue` [event](#events). Compare
+a receive activity's `timeout`, which fails the run. An activity may have both.
+
+An engine may let people change the time in a run.
+
 ## Fields
 
 A human activity's `fields` describe its form; a receive activity's describe
-the values it expects:
+the values it expects, and those of a sequence's `keep` its readings:
 
 | Key | Meaning |
 |---|---|
@@ -384,8 +547,8 @@ things by the same name.
 
 ## Code and expressions
 
-Compute and API `code`, switch `expression` and `condition`, and `passWhen`
-are JavaScript. They see four objects:
+Compute and API `code`, switch `expression` and `condition`, `passWhen` and a
+`keep`'s `rule` are JavaScript. They see four objects:
 
 | Name | Holds | Writable |
 |---|---|---|
@@ -397,21 +560,22 @@ are JavaScript. They see four objects:
 API code also sees `response`, and receive code sees `received`.
 `console.log(...)` writes to the engine's log.
 
-`acts.<id>` holds an activity's values: a human activity's submitted fields,
-a receive activity's received values (with what its code returned), or the
-object a compute or API activity's code returned. Use brackets for IDs
-that aren't JavaScript names: `acts["990Facts"].donor`. `acts` is read-only;
-an activity sets its own values by returning an object.
+`acts.<id>` holds an activity's values: a human activity's submitted fields, a
+receive activity's received values (with what its code returned), or the
+object a compute or API activity's code returned. For a sequence with a
+`keep`, it holds the [latest readings](#keeping-a-condition). Use brackets for
+IDs that aren't JavaScript names: `acts["990Facts"].donor`. `acts` is
+read-only; an activity sets its own values by returning an object.
 
-`checks.<id>` is the result of an activity's `passWhen`, as the run records
-it ([Pass and fail](#pass-and-fail)). An activity that has no `passWhen`, or
-whose check hasn't been made yet, has no entry, so
-`Object.values(checks).includes('fail')` asks whether any check so far has
+`checks.<id>` is the result of an activity's `passWhen`, or of the rule a
+sequence keeps, as the run records it ([Pass and fail](#pass-and-fail)). An
+activity that has neither, or whose check hasn't been made yet, has no entry,
+so `Object.values(checks).includes('fail')` asks whether any check so far has
 failed. `checks` is read-only.
 
 `code` is the body of a function, so `return` ends it. `expression`,
-`condition` and `passWhen` are single expressions. Code runs in strict mode:
-assigning to an undeclared name is an error, not a new global.
+`condition`, `passWhen` and `rule` are single expressions. Code runs in strict
+mode: assigning to an undeclared name is an error, not a new global.
 
 ### What code can do
 
@@ -422,10 +586,11 @@ There is no I/O: no `fetch`, `require`, `import`, file system, timers or
 long code may run and how much memory it may use (for example, 1 second and
 32 MB). Code that throws, or exceeds a limit, fails its activity and the run.
 
-## API templates
+## Templates
 
 `{{...}}` in an API activity's `url`, `headers`, `queryParams` and body
-strings is replaced with a value:
+strings, and in the strings of the `body` of a `send` activity or a `keep`,
+is replaced with a value:
 
 | Template | Value |
 |---|---|
@@ -433,10 +598,15 @@ strings is replaced with a value:
 | `{{props.id}}` | A run property |
 | `{{acts.activity.field}}` | An activity's value |
 | `{{env.NAME}}` | An environment variable of the engine (an engine should expose only an allowed set, for example names starting `JPEL_`) |
-| `{{receive.activity}}` | The address at which this run's receive activity `activity` accepts values |
+| `{{receive.activity}}` | The address at which this run's receive activity `activity` accepts values, or a sequence with a `keep` its readings |
 
 Templates are paths, not code. A template whose value is undefined is left
 as it is.
+
+In the `body` of a `send` activity or a `keep`, a string that's nothing but
+one template stays a number, `true` or `false` when its value is one:
+`{ "seconds": "{{acts.mount.seconds}}" }` becomes `{ "seconds": 300 }`. Small
+devices read numbers more easily than text.
 
 The engine decides what a `{{receive.<id>}}` address is (for example, a URL
 with a secret for this run) and documents how to send values to it. It is
@@ -463,6 +633,9 @@ the values it read. When a run completes, it records `aggregatePassFail`:
 `any_fail` if any activity failed, otherwise `all_pass` if at least one
 passed.
 
+A sequence with a [`keep`](#keeping-a-condition) has a result too: `"fail"` as
+soon as its rule was broken, `"pass"` when it completes without that.
+
 Later activities read a result as `checks.<id>`, without repeating the rule.
 This switch asks for photos only when a check failed:
 
@@ -483,11 +656,13 @@ A run (see `schema/instance.schema.json`) holds:
 - `variables` and `properties`: the current values of `vars` and `props`
 - `title`: the run's name, kept equal to `props.title`
 - `activities`: for each activity, its definition plus its state: `status`,
-  `passFail`, times, `error`, and `fields`. For a human or receive activity,
-  `fields` are its fields with a `value` each (for receive, plus any values
-  its code returned); for compute and API activities, they are the values
-  the code returned. A switch also records `expressionValue`, `matchedCase`
-  (`then`, `else`, a case key or `default`) and `nextActivity`.
+  `passFail`, times (`dueAt` too, if it has a `due`), `error`, and `fields`.
+  For a human or receive activity, `fields` are its fields with a `value` each
+  (for receive, plus any values its code returned); for a sequence with a
+  `keep`, its latest readings, with the lowest, highest and average of the
+  numbers; for compute and API activities, they are the values the code
+  returned. A switch also records `expressionValue`, `matchedCase` (`then`,
+  `else`, a case key or `default`) and `nextActivity`.
 - `executionContext`: where the run is (a call stack of activities)
 
 ### Starting a run
@@ -549,14 +724,15 @@ describes them.
 | `type` | What happened (below) |
 | `at` | When (ISO 8601 time). It orders a run's events; deliveries may arrive in another order. |
 | `run` | `{ id, processId, processName?, title? }`: `id` is the run's `instanceId`. Present on every run event (below). |
-| `step` | The activity it's about: `{ id, name? }`. Present on `step.completed` and `check.failed`. |
+| `step` | The activity it's about: `{ id, name? }`. Present on `step.completed` and `check.failed`, and on `run.overdue` when it's an activity that's overdue. |
 | `data` | What the type carries |
 
 | Type | When | `data` |
 |---|---|---|
 | `run.started` | A run starts | `properties`, `variables`: the run's values as it starts (starting values and defaults) |
 | `step.completed` | A human or receive activity completes | `values`: the activity's values (`acts.<id>`) |
-| `check.failed` | An activity's `passWhen` comes out false | `rule`: the `passWhen`; `values`: what it read, by the path it read it with (`{ "acts.capsuleData.frontCapacitance": 512 }`) |
+| `check.failed` | An activity's `passWhen` comes out false, or the rule a sequence keeps is broken | `rule`: the `passWhen` or the rule; `values`: what it read, by the path it read it with (`{ "acts.capsuleData.frontCapacitance": 512 }`) |
+| `run.overdue` | The run, or the activity it's at, isn't done when it's [due](#due-times). Once for each due time | `dueAt`: when it should have been done |
 | `run.completed` | The run completes | `outcome`: its `aggregatePassFail`, if it has one |
 | `run.stopped` | The run fails or is cancelled | `status`: `failed` or `cancelled`; `error`: why it failed |
 
@@ -600,8 +776,9 @@ also be imported directly, for example
 
 The schema checks shape only. An engine should also check that every
 activity a definition refers to exists, that each `checks.<id>` names an
-activity with a `passWhen`, and that each `{{receive.<id>}}` names a receive
-activity, as `test/samples.test.mjs` does.
+activity with a `passWhen` or a `keep`, and that each `{{receive.<id>}}` names
+a receive activity or a sequence whose `keep` has `fields`, as
+`test/samples.test.mjs` does.
 
 ### Working on the spec
 
