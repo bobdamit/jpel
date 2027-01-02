@@ -1,6 +1,6 @@
 {
 	"name": "@rockscience/jpel",
-	"version": "1.3.0",
+	"version": "1.4.0",
 	"description": "JPEL (JSON Process Execution Language): the specification, its JSON Schemas and sample processes",
 	"keywords": [
 		"jpel",

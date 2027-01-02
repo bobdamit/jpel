@@ -251,14 +251,14 @@ definitions:
     properties:
       type:
         type: string
-        enum: [human, compute, api, send, receive, sequence, switch, terminate]
+        enum: [human, compute, api, job, receive, sequence, switch, terminate]
     discriminator:
       propertyName: type
     oneOf:
       - $ref: "#/definitions/HumanActivity"
       - $ref: "#/definitions/ComputeActivity"
       - $ref: "#/definitions/ApiActivity"
-      - $ref: "#/definitions/SendActivity"
+      - $ref: "#/definitions/JobActivity"
       - $ref: "#/definitions/ReceiveActivity"
       - $ref: "#/definitions/SequenceActivity"
       - $ref: "#/definitions/SwitchActivity"
@@ -349,7 +349,7 @@ definitions:
         description: Runs after the request; sees the result as `response`
       passWhen: *passWhen
 
-  SendActivity:
+  JobActivity:
     type: object
     description: Has a job for a device or another system, and waits until that has fetched it
     required: [type, to]
@@ -360,7 +360,7 @@ definitions:
       name: *name
       description: *description
       type:
-        const: send
+        const: job
       to: &to
         type: string
         pattern: "^[A-Za-z0-9_-]+$"

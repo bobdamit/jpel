@@ -80,11 +80,11 @@ definitions:
         type: string
       type:
         type: string
-        enum: [human, compute, api, send, receive, sequence, switch, terminate]
+        enum: [human, compute, api, job, receive, sequence, switch, terminate]
       status:
         type: string
         enum: [pending, running, completed, failed, cancelled, timeout]
-        description: "running: under way, or waiting (a human activity for a person, a send or receive activity for another system); timeout: a send or receive activity's wait ran out, or a sequence's for the rule it keeps"
+        description: "running: under way, or waiting (a human activity for a person, a job or receive activity for another system); timeout: a job or receive activity's wait ran out, or a sequence's for the rule it keeps"
       passFail:
         type: string
         enum: [pass, fail]

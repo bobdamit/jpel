@@ -30,9 +30,9 @@ function scripts(activity) {
 	return [code, activity.condition, activity.expression, activity.passWhen, activity.keep?.rule].filter(Boolean);
 }
 
-/** The {{...}} template paths in an api activity's url, headers, queryParams and body, and in a send activity's or a keep's body */
+/** The {{...}} template paths in an api activity's url, headers, queryParams and body, and in a job activity's or a keep's body */
 function templates(activity) {
-	const own = activity.type === 'api' || activity.type === 'send' ? activity : {};
+	const own = activity.type === 'api' || activity.type === 'job' ? activity : {};
 	const strings = [];
 	const collect = value => {
 		if (typeof value === 'string') strings.push(value);

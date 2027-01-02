@@ -98,7 +98,7 @@ key is optional and, if given, must equal the activity's key.
 | `human` | Shows a form and waits for a person to submit it |
 | `compute` | Runs JavaScript |
 | `api` | Makes an HTTP request, then optionally runs JavaScript on the response |
-| `send` | Has a job for a device or another system, and waits until that has fetched it |
+| `job` | Has a job for a device or another system, and waits until that has fetched it |
 | `receive` | Waits for another system to send values |
 | `sequence` | Runs activities in order, and may [keep a condition](#keeping-a-condition) meanwhile |
 | `switch` | Chooses the next activity |
@@ -175,7 +175,7 @@ compute activity needs `code`, a `passWhen`, or both.
 `url`, `headers`, `queryParams` and the strings in `body` may contain
 [templates](#templates).
 
-### send
+### job
 
 Has a job for a device, or for any other system that can only ask: a board on
 the bench, behind a router, that nothing outside can call. The run waits
@@ -183,7 +183,7 @@ until the device has fetched the job.
 
 ```json
 "startShake": {
-  "type": "send",
+  "type": "job",
   "name": "Start the shake test",
   "to": "shaker",
   "prompt": "The shake table starts by itself. Keep your hands off it.",
@@ -199,7 +199,7 @@ until the device has fetched the job.
 | `body` | The job, as JSON. Its strings may contain [templates](#templates) |
 | `timeout` | How long to wait, as a duration like `receive`'s. Without one, the engine's own limit applies: a job isn't kept forever |
 
-When the run reaches a send activity, the activity is `running` and the run
+When the run reaches a job activity, the activity is `running` and the run
 waits. When the device asks what there is to do, it gets the `body`, and that
 completes the activity. How it asks and shows who it is, is up to the engine.
 
@@ -214,12 +214,14 @@ completes the activity. How it asks and shows who it is, is up to the engine.
 - An engine may let a person go on without the device.
 
 What the device finds out comes back to a `receive` activity after it: the job
-says where to send it. Doing that `receive` activity again takes sending the
-job again, because the device did its work and waits for nothing. A job
-without a result needs no `receive` activity.
+says where to send it. Doing that `receive` activity again takes the job
+again, because the device did its work and waits for nothing. A job without a
+result needs no `receive` activity.
 
-`send` is not for safety. An emergency stop, a guard or an interlock has to
+`job` is not for safety. An emergency stop, a guard or an interlock has to
 work without the engine and without a network.
+
+This type was called `send` in version 1.3.0, and is otherwise the same.
 
 ### receive
 
@@ -326,7 +328,7 @@ activities are done.
 | `fields` | Readings that keep coming in from outside ([Fields](#fields)): `number`, `boolean`, `text` or `select` |
 | `timeout` | How long it may take until the rule is first true. No limit if absent |
 | `grace` | How long the rule may be false, or readings may stay away, before it counts |
-| `to` | The device the readings come from, by a name the engine knows, as for [`send`](#send) |
+| `to` | The device the readings come from, by a name the engine knows, as for [`job`](#job) |
 | `body` | What the device is told for as long as this lasts, such as a target. Its strings may contain [templates](#templates). Without it, the device is only listened to |
 | `longest` | How long the device may be kept at it |
 
@@ -390,7 +392,7 @@ its turn, and its `timeout` starts then.
 
 A `keep` says what to aim for. The device does the regulating, with limits
 of its own: how hot, how long, and what it does when it hears nothing. Like
-`send`, it's not for safety.
+`job`, it's not for safety.
 
 ### switch
 
@@ -597,7 +599,7 @@ long code may run and how much memory it may use (for example, 1 second and
 ## Templates
 
 `{{...}}` in an API activity's `url`, `headers`, `queryParams` and body
-strings, and in the strings of the `body` of a `send` activity or a `keep`,
+strings, and in the strings of the `body` of a `job` activity or a `keep`,
 is replaced with a value:
 
 | Template | Value |
@@ -611,7 +613,7 @@ is replaced with a value:
 Templates are paths, not code. A template whose value is undefined is left
 as it is.
 
-In the `body` of a `send` activity or a `keep`, a string that's nothing but
+In the `body` of a `job` activity or a `keep`, a string that's nothing but
 one template stays a number, `true` or `false` when its value is one:
 `{ "seconds": "{{acts.mount.seconds}}" }` becomes `{ "seconds": 300 }`. Small
 devices read numbers more easily than text.

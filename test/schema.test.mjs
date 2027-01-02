@@ -56,16 +56,17 @@ test('receive timeouts are ISO 8601 durations, without years or months', () => {
 	}
 });
 
-test('a send activity says who the job is for', () => {
-	const send = { type: 'send', name: 'Start the shaker', to: 'shaker', prompt: 'Stand back.', body: { seconds: 300, axis: ['x', 'y'], replyTo: '{{receive.b}}' }, timeout: 'PT5M', 'x-note': 'kept' };
+test('a job activity says who the job is for', () => {
+	const job = { type: 'job', name: 'Start the shaker', to: 'shaker', prompt: 'Stand back.', body: { seconds: 300, axis: ['x', 'y'], replyTo: '{{receive.b}}' }, timeout: 'PT5M', 'x-note': 'kept' };
 	const definition = activity => process({ a: activity, b: { type: 'receive' } });
-	assert.ok(valid(definition(send)), JSON.stringify(validate.errors));
-	assert.ok(valid(definition({ type: 'send', to: 'bell' })), 'the rest is optional');
-	assert.ok(!valid(definition({ type: 'send', body: {} })), 'to is required');
-	assert.ok(!valid(definition({ ...send, to: 'the shaker' })), 'a name, not a text');
-	assert.ok(!valid(definition({ ...send, timeout: 300 })), 'a duration');
-	assert.ok(!valid(definition({ ...send, fields: [] })), 'the result is for a receive activity');
-	assert.ok(!valid(definition({ ...send, passWhen: 'true' })), 'nothing to check');
+	assert.ok(valid(definition(job)), JSON.stringify(validate.errors));
+	assert.ok(valid(definition({ type: 'job', to: 'bell' })), 'the rest is optional');
+	assert.ok(!valid(definition({ type: 'send', to: 'bell' })), 'its name in 1.3.0');
+	assert.ok(!valid(definition({ type: 'job', body: {} })), 'to is required');
+	assert.ok(!valid(definition({ ...job, to: 'the shaker' })), 'a name, not a text');
+	assert.ok(!valid(definition({ ...job, timeout: 300 })), 'a duration');
+	assert.ok(!valid(definition({ ...job, fields: [] })), 'the result is for a receive activity');
+	assert.ok(!valid(definition({ ...job, passWhen: 'true' })), 'nothing to check');
 });
 
 test('a sequence may keep a condition', () => {
