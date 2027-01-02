@@ -39,7 +39,7 @@
       ]
     },
     "startShake": {
-      "type": "send",
+      "type": "job",
       "name": "Start the shake test",
       "to": "shaker",
       "prompt": "The shake table starts by itself. Keep your hands off it.",

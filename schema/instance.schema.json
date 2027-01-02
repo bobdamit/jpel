@@ -132,7 +132,7 @@
 						"human",
 						"compute",
 						"api",
-						"send",
+						"job",
 						"receive",
 						"sequence",
 						"switch",
@@ -149,7 +149,7 @@
 						"cancelled",
 						"timeout"
 					],
-					"description": "running: under way, or waiting (a human activity for a person, a send or receive activity for another system); timeout: a send or receive activity's wait ran out, or a sequence's for the rule it keeps"
+					"description": "running: under way, or waiting (a human activity for a person, a job or receive activity for another system); timeout: a job or receive activity's wait ran out, or a sequence's for the rule it keeps"
 				},
 				"passFail": {
 					"type": "string",
